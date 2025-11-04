@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width: 700px; margin: 60px auto;">
+	<div class="card" style="text-align: center; padding: 40px;">
+		<h2 style="margin-bottom: 8px;">Analyze URL</h2>
+		<p class="muted" style="margin-bottom: 32px;">Enter a URL to perform comprehensive security analysis</p>
+		
+		<form method="post" action="/scan" id="analyzeForm">
+			<div style="margin-bottom: 20px;">
+				<input 
+					type="url" 
+					id="url" 
+					name="url" 
+					placeholder="https://example.com" 
+					required 
+					autofocus
+					style="width: 100%; padding: 16px; font-size: 16px; border-radius: 8px; border: 2px solid var(--border); background: rgba(26, 31, 46, 0.8); color: var(--text); transition: border-color 0.2s;"
+					onfocus="this.style.borderColor='var(--accent)'"
+					onblur="this.style.borderColor='var(--border)'"
+				>
+			</div>
+			<button type="submit" style="width: 100%; padding: 16px; font-size: 16px; font-weight: 600;">
+				Start Analysis
+			</button>
+		</form>
+		
+		{% if error %}
+		<div class="error" style="margin-top: 20px; text-align: left;">{{ error }}</div>
+		{% endif %}
+	</div>
+	
+	<div class="grid" style="margin-top: 40px; gap: 20px;">
+		<div class="card" style="background: rgba(59, 130, 246, 0.05); border-left: 4px solid var(--accent);">
+			<h3 style="font-size: 18px; margin-bottom: 12px;">AI-Powered Analysis</h3>
+			<p class="muted" style="font-size: 14px; margin: 0;">Gemini AI evaluates URL structure and content for phishing indicators, urgency tactics, and suspicious patterns.</p>
+		</div>
+		
+		<div class="card" style="background: rgba(239, 68, 68, 0.05); border-left: 4px solid var(--danger);">
+			<h3 style="font-size: 18px; margin-bottom: 12px;">Dynamic Browser Inspection</h3>
+			<p class="muted" style="font-size: 14px; margin: 0;">Real-time monitoring of popups, redirects, network requests, and behavioral patterns using headless browser automation.</p>
+		</div>
+		
+		<div class="card" style="background: rgba(245, 158, 11, 0.05); border-left: 4px solid var(--warn);">
+			<h3 style="font-size: 18px; margin-bottom: 12px;">YARA Rule Scanning</h3>
+			<p class="muted" style="font-size: 14px; margin: 0;">Comprehensive malware detection using YARA rules for executables, scripts, obfuscation, and exploit patterns.</p>
+		</div>
+		
+		<div class="card" style="background: rgba(16, 185, 129, 0.05); border-left: 4px solid var(--safe);">
+			<h3 style="font-size: 18px; margin-bottom: 12px;">Domain Trust Checks</h3>
+			<p class="muted" style="font-size: 14px; margin: 0;">WHOIS age verification, SSL certificate validation, and domain reputation analysis.</p>
+		</div>
+	</div>
+	
+	<div class="card" style="margin-top: 32px; background: rgba(0,0,0,0.2);">
+		<h3 style="font-size: 18px; margin-bottom: 16px;">What We Detect</h3>
+		<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+			<div>
+				<strong style="display: block; margin-bottom: 8px;">Phishing & Scams</strong>
+				<ul style="margin: 0; padding-left: 20px; font-size: 14px; color: var(--muted);">
+					<li>Typosquatting</li>
+					<li>Brand impersonation</li>
+					<li>Urgency tactics</li>
+					<li>Suspicious keywords</li>
+				</ul>
+			</div>
+			<div>
+				<strong style="display: block; margin-bottom: 8px;">Malware & Threats</strong>
+				<ul style="margin: 0; padding-left: 20px; font-size: 14px; color: var(--muted);">
+					<li>File downloads</li>
+					<li>Obfuscated code</li>
+					<li>Exploit patterns</li>
+					<li>Crypto miners</li>
+				</ul>
+			</div>
+			<div>
+				<strong style="display: block; margin-bottom: 8px;">Behavioral Analysis</strong>
+				<ul style="margin: 0; padding-left: 20px; font-size: 14px; color: var(--muted);">
+					<li>Popups & dialogs</li>
+					<li>Redirect chains</li>
+					<li>Data exfiltration</li>
+					<li>Third-party domains</li>
+				</ul>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+document.getElementById('analyzeForm').addEventListener('submit', function(e) {
+	const urlInput = document.getElementById('url');
+	const url = urlInput.value.trim();
+	
+	if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+		e.preventDefault();
+		alert('Please enter a valid URL starting with http:// or https://');
+		urlInput.focus();
+		return false;
+	}
+	
+	// Show loading state
+	const submitBtn = this.querySelector('button[type="submit"]');
+	if (submitBtn) {
+		submitBtn.disabled = true;
+		submitBtn.textContent = 'Analyzing...';
+		submitBtn.style.opacity = '0.7';
+		submitBtn.style.cursor = 'not-allowed';
+	}
+});
+</script>
+{% endblock %}

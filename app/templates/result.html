@@ -1,0 +1,468 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card verdict-section">
+	<h2>Analysis Result</h2>
+	<div>
+		<span class="verdict-badge {{ result.overallVerdict|lower }}">{{ result.overallVerdict }}</span>
+	</div>
+	<div style="margin-top: 20px;">
+		<p class="muted">Final URL:</p>
+		<div class="url-display">{{ result.finalUrl }}</div>
+	</div>
+	{% if result.warnings and result.warnings|length > 0 %}
+	<div style="margin-top: 16px; padding: 12px; background: rgba(245, 158, 11, 0.15); border-left: 4px solid var(--warn); border-radius: 6px;">
+		<p><strong>Warnings:</strong></p>
+		{% for w in result.warnings %}
+		<span class="badge warn">{{ w }}</span>
+		{% endfor %}
+	</div>
+	{% endif %}
+</section>
+
+<section class="summary-grid">
+	<div class="summary-item">
+		<strong>{{ result.aiJudgement.link.riskScore|default(0)|round(1) }}</strong>
+		<span>Link Risk Score</span>
+	</div>
+	<div class="summary-item">
+		<strong>{{ result.aiJudgement.content.riskScore|default(0)|round(1) }}</strong>
+		<span>Content Risk Score</span>
+	</div>
+	<div class="summary-item">
+		<strong>{{ result.thirdParty.unknownAdDomains|length }}</strong>
+		<span>Unknown Ad Domains</span>
+	</div>
+	<div class="summary-item">
+		<strong>{{ result.popups.dialogs|length + result.popups.modals|length }}</strong>
+		<span>Popups Detected</span>
+	</div>
+</section>
+
+<section class="card" style="background: rgba(59, 130, 246, 0.05); border-left: 4px solid var(--accent);">
+	<h3>AI Analysis</h3>
+	<p class="muted" style="margin-bottom: 16px;">Gemini AI analyzes the URL structure and page content for phishing indicators, urgency tactics, and suspicious patterns.</p>
+	
+	<div style="margin: 20px 0; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+		<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+			<div>
+				<strong>Link Risk Analysis</strong>
+				<small class="muted" style="display: block; margin-top: 4px;">Evaluates URL structure, typos, subdomains, and domain patterns</small>
+			</div>
+			<span class="risk-score {% if result.aiJudgement.link.riskScore >= 7 %}high{% elif result.aiJudgement.link.riskScore >= 4 %}medium{% else %}low{% endif %}">{{ result.aiJudgement.link.riskScore|default(0)|round(1) }}/10</span>
+		</div>
+		<div class="risk-bar">
+			<div class="risk-bar-fill {% if result.aiJudgement.link.riskScore >= 7 %}high{% elif result.aiJudgement.link.riskScore >= 4 %}medium{% else %}low{% endif %}" style="width: {{ (result.aiJudgement.link.riskScore|default(0) * 10)|round }}%"></div>
+		</div>
+		<p class="muted" style="margin-top: 12px; font-style: italic;">{{ result.aiJudgement.link.reason }}</p>
+	</div>
+	
+	<div style="margin: 20px 0; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+		<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+			<div>
+				<strong>Content Risk Analysis</strong>
+				<small class="muted" style="display: block; margin-top: 4px;">Examines page text for urgency, brand impersonation, and social engineering</small>
+			</div>
+			<span class="risk-score {% if result.aiJudgement.content.riskScore >= 7 %}high{% elif result.aiJudgement.content.riskScore >= 4 %}medium{% else %}low{% endif %}">{{ result.aiJudgement.content.riskScore|default(0)|round(1) }}/10</span>
+		</div>
+		<div class="risk-bar">
+			<div class="risk-bar-fill {% if result.aiJudgement.content.riskScore >= 7 %}high{% elif result.aiJudgement.content.riskScore >= 4 %}medium{% else %}low{% endif %}" style="width: {{ (result.aiJudgement.content.riskScore|default(0) * 10)|round }}%"></div>
+		</div>
+		<p class="muted" style="margin-top: 12px; font-style: italic;">{{ result.aiJudgement.content.reason }}</p>
+	</div>
+</section>
+
+<section class="card" style="background: rgba(16, 185, 129, 0.05); border-left: 4px solid var(--safe);">
+	<h3>Redirect Chain Analysis</h3>
+	<p class="muted" style="margin-bottom: 16px;">Tracks all URL redirects from the original link to the final destination. Multiple redirects can indicate phishing or obfuscation attempts.</p>
+	{% if result.redirectChain|length > 1 %}
+		<div style="margin: 16px 0;">
+			<p><strong>Total Redirects:</strong> <span class="badge {% if result.redirectChain|length > 3 %}warn{% else %}safe{% endif %}">{{ result.redirectChain|length - 1 }}</span></p>
+			<ol style="margin: 16px 0; padding-left: 20px;">
+				{% for u in result.redirectChain %}
+				<li style="margin: 12px 0; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px; border-left: 3px solid {% if loop.first %}var(--accent){% elif loop.last %}var(--safe){% else %}var(--warn){% endif %};">
+					<small class="muted">Step {{ loop.index }}:</small><br>
+					<strong>{{ u }}</strong>
+				</li>
+				{% endfor %}
+			</ol>
+		</div>
+	{% else %}
+		<p class="muted">No redirects detected. Direct navigation to the target URL.</p>
+	{% endif %}
+</section>
+
+<section class="card" style="background: rgba(239, 68, 68, 0.05); border-left: 4px solid var(--danger);">
+	<h3>Behavioral Flags</h3>
+	<p class="muted" style="margin-bottom: 16px;">Detects unsolicited popups, dialogs, and overlays that may indicate adware, scams, or malicious behavior.</p>
+	
+	{% set has_popup = (result.popups.dialogs|length > 0) or (result.popups.modals|length > 0) %}
+	<div style="margin: 20px 0; padding: 16px; background: {% if has_popup %}rgba(239, 68, 68, 0.15){% else %}rgba(16, 185, 129, 0.15){% endif %}; border-radius: 8px;">
+		<p><strong>Pop-up Status:</strong> 
+			{% if has_popup %}
+				<span class="badge malicious">DETECTED ({{ result.popups.dialogs|length + result.popups.modals|length }} found)</span>
+				<small class="muted" style="display: block; margin-top: 8px;">Unsolicited popups detected. This is a strong indicator of adware or scam content.</small>
+			{% else %}
+				<span class="badge safe">None Detected</span>
+				<small class="muted" style="display: block; margin-top: 8px;">No popups or intrusive dialogs found.</small>
+			{% endif %}
+		</p>
+	</div>
+	
+	{% if result.popups.dialogs|length > 0 %}
+		<div style="margin: 20px 0;">
+			<h4>JavaScript Dialogs Detected</h4>
+			<small class="muted">Browser alert(), confirm(), or prompt() dialogs triggered by the page</small>
+			<ul style="margin-top: 12px;">
+				{% for t in result.popups.dialogs %}
+				<li style="padding: 12px; background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--danger); margin: 8px 0; border-radius: 4px;">
+					<strong>Message:</strong> {{ t }}
+				</li>
+				{% endfor %}
+			</ul>
+		</div>
+	{% endif %}
+	
+	{% if result.popups.modals|length > 0 %}
+		<div style="margin: 20px 0;">
+			<h4>HTML Modals/Overlays Detected</h4>
+			<small class="muted">HTML elements with high z-index that overlay the page content</small>
+			<ul style="margin-top: 12px;">
+				{% for m in result.popups.modals %}
+				<li style="padding: 12px; background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--danger); margin: 8px 0; border-radius: 4px;">
+					<div><strong>Content:</strong> {{ m.text|default(m) if m.text is defined else m }}</div>
+					{% if m.source %}<div style="margin-top: 4px;"><small class="muted">Source URL: {{ m.source }}</small></div>{% endif %}
+					{% if m.zIndex %}<div style="margin-top: 4px;"><small class="muted">z-index: {{ m.zIndex }} (high value indicates overlay)</small></div>{% endif %}
+				</li>
+				{% endfor %}
+			</ul>
+		</div>
+	{% endif %}
+	
+	{% if result.popups.sources|length > 0 %}
+		<div style="margin: 20px 0;">
+			<h4>Popup Source Tracking</h4>
+			<small class="muted">Identifies which scripts or frames triggered the popups</small>
+			<ul style="margin-top: 12px;">
+				{% for s in result.popups.sources %}
+				<li style="padding: 12px; background: rgba(245, 158, 11, 0.1); border-left: 4px solid var(--warn); margin: 8px 0; border-radius: 4px;">
+					<div><strong>Type:</strong> {{ s.type }}</div>
+					<div style="margin-top: 4px;"><strong>Content:</strong> {{ s.message|default(s.text|default('')) }}</div>
+					{% if s.source %}<div style="margin-top: 4px;"><small class="muted">Source: {{ s.source }}</small></div>{% endif %}
+				</li>
+				{% endfor %}
+			</ul>
+		</div>
+	{% endif %}
+</section>
+
+<section class="card" style="background: rgba(245, 158, 11, 0.05); border-left: 4px solid var(--warn);">
+	<h3>Ad/Scam Content Analysis</h3>
+	<p class="muted" style="margin-bottom: 16px;">AI-powered analysis of popup/ad content for social engineering tactics, urgency claims, and scam indicators.</p>
+	<div style="margin: 20px 0; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+		<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+			<div>
+				<strong>Scam Risk Score</strong>
+				<small class="muted" style="display: block; margin-top: 4px;">Analyzes urgency, unrealistic claims, and impersonation tactics</small>
+			</div>
+			<span class="risk-score {% if result.adScamHeuristic.riskScore >= 7 %}high{% elif result.adScamHeuristic.riskScore >= 4 %}medium{% else %}low{% endif %}">{{ result.adScamHeuristic.riskScore|default(0)|round(1) }}/10</span>
+		</div>
+		<div class="risk-bar">
+			<div class="risk-bar-fill {% if result.adScamHeuristic.riskScore >= 7 %}high{% elif result.adScamHeuristic.riskScore >= 4 %}medium{% else %}low{% endif %}" style="width: {{ (result.adScamHeuristic.riskScore|default(0) * 10)|round }}%"></div>
+		</div>
+		<p class="muted" style="margin-top: 12px; font-style: italic;">{{ result.adScamHeuristic.reason|default('No ad content detected for analysis.') }}</p>
+	</div>
+</section>
+
+<section class="grid">
+	<div class="card" style="background: rgba(239, 68, 68, 0.05); border-left: 4px solid var(--danger);">
+		<h3>URL Heuristics</h3>
+		<p class="muted" style="margin-bottom: 16px; font-size: 14px;">Analyzes URL structure for common phishing and malicious patterns.</p>
+		<ul style="list-style: none; padding: 0;">
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<strong>IP Address in URL</strong>
+						<small class="muted" style="display: block; margin-top: 4px;">Direct IP addresses instead of domain names are suspicious</small>
+					</div>
+					{% if result.urlHeuristics.ipInUrl %}<span class="badge malicious">Yes</span>{% else %}<span class="badge safe">No</span>{% endif %}
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<strong>Subdomain Count</strong>
+						<small class="muted" style="display: block; margin-top: 4px;">Many subdomains can indicate obfuscation</small>
+					</div>
+					<div>
+						<span class="badge">{{ result.urlHeuristics.subdomainCount }}</span>
+						{% if result.urlHeuristics.manySubdomains %}<span class="badge warn">Many</span>{% endif %}
+					</div>
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<strong>Double Slash in Path</strong>
+						<small class="muted" style="display: block; margin-top: 4px;">Old obfuscation technique (e.g., //google.com)</small>
+					</div>
+					{% if result.urlHeuristics.doubleSlashInPath %}<span class="badge warn">Yes</span>{% else %}<span class="badge safe">No</span>{% endif %}
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div>
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+						<strong>Typosquatting</strong>
+						{% if result.urlHeuristics.typosquatting.likely %}<span class="badge malicious">Likely</span>{% else %}<span class="badge safe">No</span>{% endif %}
+					</div>
+					{% if result.urlHeuristics.typosquatting.likely %}
+					<small class="muted">Similar to: {{ result.urlHeuristics.typosquatting.target }} ({{ (result.urlHeuristics.typosquatting.similarity * 100)|round }}% similarity)</small>
+					{% else %}
+					<small class="muted">No similarity to known brands detected</small>
+					{% endif %}
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div>
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+						<strong>Phishing Keywords</strong>
+						{% if result.urlHeuristics.phishingKeywords %}<span class="badge warn">{{ result.urlHeuristics.phishingKeywords|length }} found</span>{% else %}<span class="badge safe">None</span>{% endif %}
+					</div>
+					{% if result.urlHeuristics.phishingKeywords %}
+					<small class="muted">Keywords: {{ result.urlHeuristics.phishingKeywords|join(', ') }}</small>
+					{% else %}
+					<small class="muted">No suspicious keywords in URL</small>
+					{% endif %}
+				</div>
+			</li>
+		</ul>
+	</div>
+	<div class="card" style="background: rgba(16, 185, 129, 0.05); border-left: 4px solid var(--safe);">
+		<h3>Domain Trust Analysis</h3>
+		<p class="muted" style="margin-bottom: 16px; font-size: 14px;">Validates domain registration, SSL certificate, and HTTPS configuration.</p>
+		<ul style="list-style: none; padding: 0;">
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<strong>HTTPS Enabled</strong>
+						<small class="muted" style="display: block; margin-top: 4px;">Encrypted connection protects data in transit</small>
+					</div>
+					{% if result.domainTrust.https %}<span class="badge safe">Yes</span>{% else %}<span class="badge malicious">No</span>{% endif %}
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div>
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+						<strong>Domain Age (WHOIS)</strong>
+						{% if result.domainTrust.whois.ageDays is not none %}
+							{% if result.domainTrust.whois.ageDays < 30 %}<span class="badge warn">New</span>{% else %}<span class="badge safe">Established</span>{% endif %}
+						{% else %}
+							<span class="badge">Unknown</span>
+						{% endif %}
+					</div>
+					<small class="muted">
+						{% if result.domainTrust.whois.ageDays is not none %}
+							{{ result.domainTrust.whois.ageDays }} days old. New domains (&lt;30 days) are often used for phishing.
+						{% else %}
+							WHOIS data unavailable
+						{% endif %}
+					</small>
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<strong>SSL Certificate Valid</strong>
+						<small class="muted" style="display: block; margin-top: 4px;">Certificate is properly issued and not expired</small>
+					</div>
+					{% if result.domainTrust.certificate.valid %}<span class="badge safe">Yes</span>{% else %}<span class="badge malicious">No</span>{% endif %}
+				</div>
+			</li>
+			<li style="padding: 16px; background: rgba(0,0,0,0.2); margin: 8px 0; border-radius: 6px;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<strong>Certificate Mismatch</strong>
+						<small class="muted" style="display: block; margin-top: 4px;">Certificate doesn't match domain (potential MITM)</small>
+					</div>
+					{% if result.domainTrust.certificate.mismatch %}<span class="badge malicious">Yes</span>{% else %}<span class="badge safe">No</span>{% endif %}
+				</div>
+			</li>
+		</ul>
+	</div>
+</section>
+
+<section class="grid">
+	<div class="card" style="background: rgba(239, 68, 68, 0.05); border-left: 4px solid var(--danger);">
+		<h3>Network Activity Analysis</h3>
+		<p class="muted" style="margin-bottom: 16px; font-size: 14px;">Monitors network requests for suspicious patterns, data exfiltration, and tracking.</p>
+		<div style="margin: 20px 0; padding: 16px; background: {% if result.network.suspicious %}rgba(239, 68, 68, 0.15){% else %}rgba(16, 185, 129, 0.15){% endif %}; border-radius: 8px;">
+			<div style="display: flex; justify-content: space-between; align-items: center;">
+				<div>
+					<strong>Suspicious Activity</strong>
+					<small class="muted" style="display: block; margin-top: 4px;">Flags IP tracking, encrypted payloads, and suspicious extensions</small>
+				</div>
+				{% if result.network.suspicious %}<span class="badge malicious">Detected</span>{% else %}<span class="badge safe">None</span>{% endif %}
+			</div>
+		</div>
+		{% if result.network.indicators|length > 0 %}
+			<div style="margin-top: 16px;">
+				<h4>Detected Indicators:</h4>
+				<ul style="margin-top: 12px;">
+					{% for ind in result.network.indicators %}
+					<li style="padding: 12px; background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--danger); margin: 8px 0; border-radius: 4px;">
+						{{ ind }}
+					</li>
+					{% endfor %}
+				</ul>
+			</div>
+		{% else %}
+			<p class="muted" style="margin-top: 16px;">No suspicious network patterns detected.</p>
+		{% endif %}
+	</div>
+	<div class="card" style="background: rgba(245, 158, 11, 0.05); border-left: 4px solid var(--warn);">
+		<h3>Third-Party Domain Audit</h3>
+		<p class="muted" style="margin-bottom: 16px; font-size: 14px;">Identifies external domains loading resources and flags unknown ad networks.</p>
+		<div style="margin: 20px 0; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+			<p><strong>Total Third-Party Domains:</strong> <span class="badge">{{ result.thirdParty.domains|length }}</span></p>
+			<small class="muted">Domains other than the main site loading resources</small>
+		</div>
+		{% if result.thirdParty.unknownAdDomains|length > 0 %}
+			<div style="margin: 20px 0; padding: 16px; background: rgba(245, 158, 11, 0.15); border-left: 4px solid var(--warn); border-radius: 8px;">
+				<p><strong>Unknown Ad Domains:</strong> <span class="badge warn">{{ result.thirdParty.unknownAdDomains|length }}</span></p>
+				<small class="muted">Domains not in reputable ad network list</small>
+				<ul style="margin-top: 12px;">
+					{% for d in result.thirdParty.unknownAdDomains[:10] %}
+					<li style="padding: 8px; background: rgba(245, 158, 11, 0.1); border-left: 3px solid var(--warn); margin: 8px 0; border-radius: 4px;">{{ d }}</li>
+					{% endfor %}
+				</ul>
+			</div>
+		{% else %}
+			<p class="muted">No unknown ad domains detected.</p>
+		{% endif %}
+		{% if result.thirdParty.suspiciousPosts|length > 0 %}
+			<div style="margin-top: 20px;">
+				<h4>Suspicious POST Requests</h4>
+				<small class="muted">POST requests with high entropy or IP addresses (potential data exfiltration)</small>
+				<ul style="margin-top: 12px;">
+					{% for p in result.thirdParty.suspiciousPosts %}
+					<li style="padding: 12px; background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--danger); margin: 8px 0; border-radius: 4px;">
+						<div><strong>Reason:</strong> {{ p.reason|default('Suspicious') }}</div>
+						<div style="margin-top: 4px;"><small class="muted">URL: {{ p.url }}</small></div>
+					</li>
+					{% endfor %}
+				</ul>
+			</div>
+		{% endif %}
+	</div>
+</section>
+
+<section class="grid">
+	<div class="card" style="background: rgba(239, 68, 68, 0.05); border-left: 4px solid var(--danger);">
+		<h3>File Downloads</h3>
+		<p class="muted" style="margin-bottom: 16px; font-size: 14px;">Files automatically downloaded during page load, scanned with YARA rules.</p>
+		{% if result.downloads and result.downloads|length > 0 %}
+			<table style="margin-top: 16px;">
+				<thead>
+					<tr>
+						<th>Filename</th>
+						<th>YARA Matches</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for d in result.downloads %}
+					<tr>
+						<td><strong>{{ d.filename }}</strong></td>
+						<td>
+							{% if d.yaraMatches|default([])|length > 0 %}
+								{% for match in d.yaraMatches %}
+								<span class="badge malicious">{{ match }}</span>
+								{% endfor %}
+							{% else %}
+								<span class="badge safe">Clean</span>
+							{% endif %}
+						</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		{% else %}
+			<p class="muted">No automatic downloads detected.</p>
+		{% endif %}
+	</div>
+	<div class="card" style="background: rgba(59, 130, 246, 0.05); border-left: 4px solid var(--accent);">
+		<h3>HTML Content Analysis</h3>
+		<p class="muted" style="margin-bottom: 16px; font-size: 14px;">Analyzes page structure, embedded content, and interaction patterns.</p>
+		<div style="margin: 16px 0;">
+			<p><strong>Page Title:</strong> {{ result.html.title|default('No title') }}</p>
+		</div>
+		{% if result.html.yaraMatches|default([])|length > 0 %}
+			<div style="margin: 16px 0; padding: 16px; background: rgba(239, 68, 68, 0.15); border-left: 4px solid var(--danger); border-radius: 8px;">
+				<p><strong>YARA Matches in HTML:</strong></p>
+				<small class="muted">Malicious patterns detected in page content</small>
+				<div style="margin-top: 8px;">
+					{% for match in result.html.yaraMatches %}
+					<span class="badge malicious">{{ match }}</span>
+					{% endfor %}
+				</div>
+			</div>
+		{% endif %}
+		<p class="muted" style="margin: 16px 0; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px; font-size: 14px;">
+			<strong>Content Preview:</strong><br>
+			{{ result.html.textSnippet[:300] }}{% if result.html.textSnippet|length > 300 %}...{% endif %}
+		</p>
+		<div style="margin-top: 16px; padding: 16px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+			<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+				<div>
+					<strong>IFrames</strong>
+					<p style="margin-top: 4px;">Total: <span class="badge">{{ result.html.iframes.count }}</span>, Hidden: <span class="badge {% if result.html.iframes.hidden > 0 %}warn{% else %}safe{% endif %}">{{ result.html.iframes.hidden }}</span></p>
+					<small class="muted">Hidden iframes can hide malicious content</small>
+				</div>
+				<div>
+					<strong>Cross-site Resources</strong>
+					<p style="margin-top: 4px;">
+						Forms: <span class="badge">{{ result.html.crossSiteResources.forms|length }}</span>,
+						Scripts: <span class="badge">{{ result.html.crossSiteResources.scripts|length }}</span>,
+						Images: <span class="badge">{{ result.html.crossSiteResources.images|length }}</span>,
+						Styles: <span class="badge">{{ result.html.crossSiteResources.styles|length }}</span>
+					</p>
+					<small class="muted">Resources loaded from external domains</small>
+				</div>
+			</div>
+			<div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+				<strong>Interaction Locks:</strong>
+				<div style="margin-top: 8px;">
+					{% if result.html.interactionLocks.rightClickDisabled %}<span class="badge warn">Right-click disabled</span>{% endif %}
+					{% if result.html.interactionLocks.mouseOverManipulation %}<span class="badge warn">Mouseover manipulation</span>{% endif %}
+					{% if not result.html.interactionLocks.rightClickDisabled and not result.html.interactionLocks.mouseOverManipulation %}<span class="badge safe">None</span>{% endif %}
+				</div>
+				<small class="muted">These techniques prevent users from inspecting the page</small>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section class="card" style="background: rgba(0,0,0,0.2);">
+	<h3>Performance Metrics</h3>
+	<p class="muted" style="margin-bottom: 16px;">Analysis timing breakdown for each phase.</p>
+	<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 16px 0;">
+		<div style="padding: 16px; background: rgba(59, 130, 246, 0.1); border-radius: 8px; text-align: center;">
+			<div style="font-size: 24px; font-weight: 700; color: var(--accent);">{{ result.trace.static_ms }} ms</div>
+			<div class="muted" style="font-size: 14px;">Static Analysis</div>
+			<small class="muted">Initial HTTP request</small>
+		</div>
+		<div style="padding: 16px; background: rgba(245, 158, 11, 0.1); border-radius: 8px; text-align: center;">
+			<div style="font-size: 24px; font-weight: 700; color: var(--warn);">{{ result.trace.dynamic_ms }} ms</div>
+			<div class="muted" style="font-size: 14px;">Dynamic Analysis</div>
+			<small class="muted">Browser automation</small>
+		</div>
+		<div style="padding: 16px; background: rgba(16, 185, 129, 0.1); border-radius: 8px; text-align: center;">
+			<div style="font-size: 24px; font-weight: 700; color: var(--safe);">{{ result.trace.total_ms }} ms</div>
+			<div class="muted" style="font-size: 14px;">Total Time</div>
+			<small class="muted">Complete analysis</small>
+		</div>
+	</div>
+</section>
+
+<div style="text-align: center; margin: 32px 0;">
+	<a href="/" style="display: inline-block; padding: 12px 24px; background: linear-gradient(135deg, var(--accent), var(--accent-hover)); color: white; border-radius: 8px; font-weight: 600;">Analyze Another URL</a>
+</div>
+{% endblock %}

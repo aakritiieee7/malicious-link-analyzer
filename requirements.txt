@@ -1,0 +1,22 @@
+# Web backend and analysis
+Flask==3.0.3
+requests==2.32.3
+beautifulsoup4==4.12.3
+playwright==1.48.0
+httpx==0.27.2
+
+# Config and typing
+python-dotenv==1.0.1
+pydantic==2.9.2
+
+# Security scanning
+yara-python==4.5.1
+
+# AI client (Gemini)
+google-genai==0.3.0
+
+# Domain trust / whois
+python-whois==0.9.4
+
+# Optional server
+uvicorn==0.32.0
