@@ -2,6 +2,12 @@
 
 A Flask-based backend that performs static and dynamic analysis of URLs using headless browsing, network inspection, YARA scanning for downloaded files, heuristic/entropy checks, and Gemini AI for risk classification and content assessment.
 
+### Application View
+
+![Analyzer Screenshot 1](images/scanner-01.png)
+
+![Analyzer Screenshot 2](images/scanner-02.png)
+
 ### Features
 - Static HEAD/GET fetch (safe preflight)
 - Dynamic analysis with Playwright (redirect chain, network, downloads)
